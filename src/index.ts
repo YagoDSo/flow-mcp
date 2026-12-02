@@ -2,6 +2,8 @@
 import { randomUUID } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { z } from "zod";
+import { setWindow } from "./chrome.js";
 import { LocalCore, shapes, type Core } from "./core.js";
 import { PLAYBOOK } from "./playbook.js";
 import { RemoteCore } from "./remote.js";
@@ -94,6 +96,18 @@ server.registerTool(
     annotations: { readOnlyHint: true, openWorldHint: true },
   },
   (args) => reply(core.status(args), { studio, playbook: PLAYBOOK, ...(tasks.size ? { slow_calls: [...tasks.values()].map(({ result, ...t }) => t) } : {}) }),
+);
+
+server.registerTool(
+  "flow_window",
+  {
+    title: "Show or hide the Flow Chrome window",
+    description:
+      "Move the Flow Chrome window on screen and onto the taskbar ('show'), or off screen and off the taskbar ('hide'). Use show when the user has to sign in to Google or look at Flow, and hide when done. Hiding never stops a generation. Works best when Chrome was started with FLOW_MCP_HIDDEN=1, which also keeps a hidden window running at full speed.",
+    inputSchema: { action: z.enum(["show", "hide"]).describe("'show' brings the window on screen, 'hide' moves it off screen.") },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  (args) => reply(setWindow(args.action)),
 );
 
 server.registerTool(

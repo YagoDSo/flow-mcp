@@ -4,7 +4,22 @@ Local MCP server (stdio, TypeScript) that drives Google Flow in a dedicated Chro
 (`playwright-core`, `connectOverCDP` on port 9333). No extension. Goal: feature parity with
 OmniFlow (lingoflow.pro/omniflow), using subscription credits instead of the API.
 
-- `src/chrome.ts` launch/attach Chrome · `src/flow.ts` UI driver · `src/queue.ts` paced job queue
+- `src/chrome.ts` launch/attach Chrome; `FLOW_MCP_HIDDEN=1` launches it at `--window-position=-32000,-32000` plus
+  `--disable-backgrounding-occluded-windows`, `--disable-renderer-backgrounding`, `--disable-background-timer-throttling`
+  (without them a hidden window stops painting and Flow stalls). Never headless: Google sign-in/reCAPTCHA.
+  `setWindow` (tool `flow_window` show|hide) moves the window with raw CDP `Browser.setWindowBounds` over a WebSocket,
+  NOT a second Playwright attach (that resets Chrome's download behaviour); it runs in whatever process gets the call.
+  On Windows `src/taskbar.ts` also drops the taskbar button (koffi → user32: WS_EX_TOOLWINDOW on, WS_EX_APPWINDOW off,
+  applied between SW_HIDE and SW_SHOWNA because Windows only re-evaluates the button on show). The window stays shown
+  and normal (never minimized: a minimized tool window shows as a stray caption bar), so `document.visibilityState`
+  stays "visible" (verified 2026-12-02 with an image job). Browser PID comes from CDP `SystemInfo.getProcessInfo`.
+  Tray: `src/tray.ts` is a detached helper (`node dist/tray.js`) started by `ensureTray()` on every hide, one per CDP
+  port (pid file `~/.flow-mcp/tray-<port>.pid`). Hidden message window + Shell_NotifyIconW with chrome.exe's icon,
+  messages pumped with PeekMessageW on a 50 ms timer; left click toggles via `windowShown()`/`setWindow`, right click
+  menu Show/Hide/Close. Tray "show" also does BringWindowToTop+SetForegroundWindow (allowed only to the process that
+  got the click). If CDP stops answering and Close was not picked from the menu (user hit X/Alt+F4, crash), the helper
+  relaunches Chrome hidden on the last `/project/` URL it saw (polled every 2 s); intercepting Chrome's own X would need
+  code injection. Verified 2026-12-02: WM_CLOSE → back hidden on the same project → image job OK, page "visible". chrome.ts loads playwright lazily so the helper stays ~70 MB · `src/flow.ts` UI driver · `src/queue.ts` paced job queue
 - `src/core.ts` all tool logic + zod shapes (LocalCore) · `src/server.ts` localhost HTTP API + Studio page ·
   `src/remote.ts` RemoteCore (used when another process owns port 8787) · `src/index.ts` MCP tools · `src/studio.ts` standalone panel
 - `studio/index.html` Studio UI (single file, vanilla JS, mobile-first) · `src/chain.ts`, `src/assemble.ts` ffmpeg ·

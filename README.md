@@ -243,7 +243,23 @@ key → Save key**. It's checked with Google before it's saved, and stored only 
   language setting is never changed, and prompts can be written in any language.
 - Environment variables: `GEMINI_API_KEY`, `FLOW_MCP_PORT` (8787), `FLOW_MCP_OUTPUT`,
   `FLOW_MCP_HOME`, `FLOW_MCP_CDP_PORT` (9333), `FLOW_MCP_CHROME`, `FLOW_MCP_PAUSE_MIN_S`,
-  `FLOW_MCP_PAUSE_MAX_S`.
+  `FLOW_MCP_PAUSE_MAX_S`, `FLOW_MCP_HIDDEN` (off).
+- **Running Chrome in the background.** Set `FLOW_MCP_HIDDEN=1` in the server's environment (the `env` block of your
+  MCP config) and the Flow Chrome opens off screen, out of sight, and on Windows also off the taskbar and Alt+Tab. It is still a normal Chrome window, not headless
+  (headless can trip Google's sign-in and bot checks), and it starts with flags that stop Chrome slowing down a window
+  nobody can see, so clicks, progress and downloads keep working. Do not minimize it instead: Chrome throttles minimized
+  windows and jobs stall. The setting applies when Chrome starts; if the Flow Chrome is already open, close it (after any
+  generation finishes) and the next call reopens it hidden.
+  Taking it off the taskbar and the tray icon use `koffi`, an optional dependency that `npm install` adds; without it the window is
+  still off screen but keeps its taskbar button.
+  On Windows a Chrome icon appears in the notification area by the clock (it may sit under the ^ overflow arrow; drag
+  it out to keep it in view). Click it to show or hide the window; right-click for Show, Hide or Close Flow Chrome
+  (closing stops any generation in progress). Like an app that minimizes to the tray, closing the window with its X
+  (or Alt+F4) does not end it: Chrome comes straight back hidden, on the same Flow project, and the icon stays. Only
+  the menu's Close Flow Chrome ends it for real, and then the icon goes too. Chrome cannot be stopped from closing, so
+  it is reopened instead: if you close it during a generation, that job loses track of the clip; the clip still
+  finishes in Flow and `flow_download` fetches it for nothing.
+  You can also ask your assistant to call `flow_window` with `show`, and `hide` to tuck it away. `npm run login` shows it on its own. Or remove the variable and restart Chrome.
 
 ## If something goes wrong
 
@@ -253,6 +269,7 @@ key → Save key**. It's checked with Google before it's saved, and stored only 
 | *"Not signed in"* or *"no project open"* | Run `npm run login`, sign in, open a Flow project, leave the window open |
 | A clip generated but no file arrived | The media is still in Flow. `flow_download` pulls it back for nothing. Never re-generate and pay twice |
 | Everything times out | The Chrome window was closed, or the machine slept. Reopen it with `npm run login` |
+| *"Not signed in"* with `FLOW_MCP_HIDDEN=1` and no window in sight | Call `flow_window` `show` (or run `npm run login`), sign in, then `flow_window` `hide` |
 
 ---
 
